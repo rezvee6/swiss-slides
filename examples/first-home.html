@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buying a first home</title>
+<style>
+/* Everything is laid out on a 1600 x 900 stage, which is then scaled to fit the screen. */
+:root { --paper: #f4f4f2; --ink: #0f0f0f; --quiet: #5c5c58; --rule: #d2d2cd; --hot: #7a42f0; --ease: cubic-bezier(.22, 1, .36, 1); }
+[data-theme="dark"] { --paper: #0f0f0f; --ink: #f4f4f2; --quiet: #a6a6a1; --rule: #3a3a38; --hot: #a57cff; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { overflow: hidden; background: var(--paper); color: var(--ink); font: 300 30px/1.45 "Helvetica Neue", Inter, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 0 0; }
+
+/* A slide: heading on the left, the thing itself on the right. */
+.slide { position: absolute; inset: 0; padding: 72px 72px 96px; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; align-content: start; visibility: hidden; opacity: 0; background: var(--paper); transition: opacity .35s, visibility 0s .35s; }
+.slide.on { visibility: visible; opacity: 1; transition: opacity .35s; }
+.slide::before { content: ""; position: absolute; inset: 72px 72px auto; height: 1px; background: var(--ink); }
+.slide > header { grid-column: 1 / 5; padding-top: 28px; padding-right: 24px; }
+.slide > .main { grid-column: 5 / 13; padding-top: 34px; min-width: 0; }
+.slide.wide > header { grid-column: 1 / 13; }
+.slide.wide > .main { grid-column: 1 / 13; padding-top: 56px; }
+h1 { font-size: 88px; font-weight: 300; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+h2 { font-size: 50px; font-weight: 300; line-height: 1.16; letter-spacing: -.022em; text-wrap: balance; }
+h2 + p { margin-top: 22px; max-width: 17em; font-size: 26px; color: var(--quiet); }
+p { max-width: 32em; text-wrap: pretty; }
+p + p { margin-top: .9em; }
+.quiet { color: var(--quiet); }
+.small { font-size: 22px; }
+.number { font-size: 190px; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.number + p { margin-top: 20px; }
+.gap { margin-top: 56px; }
+
+/* First and last slides: one thing, low on the page. */
+.slide.title, .slide.say { align-content: end; }
+.slide.title::before, .slide.say::before { display: none; }
+.slide.title > *, .slide.say > * { grid-column: 1 / 11; }
+.slide.title p { margin-top: 32px; font-size: 34px; color: var(--quiet); }
+.slide.say h2 { font-size: 72px; line-height: 1.12; letter-spacing: -.028em; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 19px 0; border-top: 1px solid var(--rule); text-align: right; font-weight: 300; }
+th:first-child, td:first-child { text-align: left; }
+thead th { border: 0; padding-top: 0; font-size: 24px; color: var(--quiet); }
+ul, ol { list-style: none; padding: 0; }
+li { padding: 20px 0; border-top: 1px solid var(--rule); }
+ol { counter-reset: n; }
+ol li { display: grid; grid-template-columns: 72px 1fr; counter-increment: n; }
+ol li::before { content: counter(n); color: var(--quiet); }
+img { display: block; width: 100%; max-height: 640px; object-fit: cover; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+figcaption { margin-top: 12px; font-size: 22px; color: var(--quiet); }
+svg { display: block; overflow: visible; fill: none; stroke: currentColor; }
+svg text { fill: currentColor; stroke: none; font-size: 24px; }
+
+/* Charts. Written by the script below from the JSON inside each one. */
+.key { margin-top: 40px; }
+.key div { display: flex; align-items: center; gap: 20px; padding: 17px 0; border-top: 1px solid var(--rule); }
+.key b { font-weight: 300; margin-left: auto; font-variant-numeric: tabular-nums; }
+.key i { width: 20px; height: 20px; background: var(--c); }
+.split { display: flex; gap: 3px; height: 92px; transform-origin: 0 50%; }
+.split i { flex-basis: 0; background: var(--c); }
+.pie { display: grid; grid-template-columns: 460px 1fr; gap: 72px; align-items: center; }
+.pie .key { margin: 0; }
+.pie circle { stroke: var(--c); }
+.bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 0 28px; align-items: center; }
+[data-chart="line"] { padding-top: 30px; }
+.bars > * { height: 74px; display: flex; align-items: center; }
+.bars i { height: 34px; width: 100%; background: var(--c); transform-origin: 0 50%; }
+.bars b { font-weight: 300; font-variant-numeric: tabular-nums; justify-content: end; }
+
+/* Movement. Things rise a little and in order, lines draw, bars grow. Nothing loops. */
+@media (prefers-reduced-motion: no-preference) {
+  .slide .rise { opacity: 0; transform: translateY(28px); }
+  .slide.on .rise { opacity: 1; transform: none; transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--i, 0) * 80ms + 120ms); }
+  .slide .grow { transform: scaleX(0); }
+  .slide.on .grow { transform: none; transition: transform 1s var(--ease); transition-delay: calc(var(--i, 0) * 70ms + 250ms); }
+  .slide .draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  .slide.on .draw { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s cubic-bezier(.6, 0, .2, 1); transition-delay: calc(var(--i, 0) * 120ms + 250ms); }
+  .slide .turn { stroke-dasharray: 0 100; }
+  .slide.on .turn { stroke-dasharray: var(--share) 100; transition: stroke-dasharray 1.1s var(--ease) .25s; }
+}
+.turn { stroke-dasharray: var(--share) 100; }
+/* Held back until the next key press. */
+[data-step] { transition: opacity .5s !important; }
+[data-step]:not(.shown) { opacity: 0 !important; visibility: hidden; }
+.slide.on [data-step]:not(.shown) .draw, .slide.on [data-step]:not(.shown).draw { stroke-dashoffset: 1; transition: none; }
+
+.bar { position: absolute; inset: auto 72px 28px; z-index: 2; display: flex; justify-content: space-between; align-items: center; font-size: 20px; color: var(--quiet); }
+.bar nav { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.bar button { width: 52px; height: 52px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bar button:hover { color: var(--ink); }
+.bar button:disabled { opacity: .3; cursor: default; }
+.bar svg { width: 22px; margin: auto; }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+
+/* Print, or save as PDF: one slide a page, with everything showing. */
+@page { size: 1600px 900px; margin: 0; }
+@media print {
+  * { transition: none !important; animation: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { height: auto; overflow: visible; }
+  .stage { position: static; transform: none !important; height: auto; }
+  .slide { position: relative; height: 900px; visibility: visible; opacity: 1; break-after: page; break-inside: avoid; }
+  .slide:last-of-type { break-after: auto; }
+  .slide .rise, .slide .grow { opacity: 1; transform: none; }
+  .slide .draw { stroke-dasharray: none; }
+  .slide .turn { stroke-dasharray: var(--share) 100; }
+  .slide [data-step] { opacity: 1 !important; visibility: visible !important; }
+  .bar { display: none; }
+}
+</style>
+</head>
+<body>
+<main class="stage">
+
+<!-- SLIDES START -->
+<section class="slide title">
+  <h1 class="rise">Buying a first home on €60,000</h1>
+  <p class="rise">A worked example for a new home in Kildare</p>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">The most you could pay</h2><p class="rise">A salary of €60,000 and savings of €40,000, with the First Home Scheme.</p></header>
+  <div class="main"><p class="number rise">€400,000</p>
+  <p class="rise quiet">Four times the salary, plus savings, plus the scheme.</p></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">Where it comes from</h2><p class="rise">The scheme pays its part in return for a share in the home.</p></header>
+  <div class="main"><div data-chart="split"><script type="application/json">{"before":"€","parts":[{"name":"Mortgage","value":240000},{"name":"Savings","value":40000},{"name":"First Home Scheme","value":120000,"hot":true}]}</script></div></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">What the loan costs</h2><p class="rise">Everything paid over 25 years at 3.1%.</p></header>
+  <div class="main"><div data-chart="pie"><script type="application/json">{"before":"€","parts":[{"name":"The loan","value":240000},{"name":"Interest","value":105189,"hot":true}]}</script></div></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">Paying a little extra</h2><p class="rise">€5,000 more each year clears it 8 years and 6 months sooner.</p></header>
+  <div class="main"><div data-chart="line"><script type="application/json">{"before":"€","x":["Now","25 years"],"lines":[{"name":"€1,151 a month","points":[[0,240000],[1,233541],[2,226879],[3,220008],[4,212920],[5,205610],[6,198070],[7,190293],[8,182271],[9,173997],[10,165463],[11,156660],[12,147581],[13,138216],[14,128556],[15,118593],[16,108317],[17,97718],[18,86785],[19,75508],[20,63877],[21,51880],[22,39506],[23,26743],[24,13578],[25,0]],"at":13},{"name":"With €5,000 extra a year","points":[[0,240000],[1,228541],[2,216722],[3,204531],[4,191957],[5,178988],[6,165610],[7,151813],[8,137581],[9,122901],[10,107761],[11,92144],[12,76035],[13,59421],[14,42284],[15,24608],[16,6376],[16.5,0]],"at":8,"hot":true,"step":1,"below":true}]}</script></div></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">The difference it makes</h2></header>
+  <div class="main"><table class="rise"><thead><tr><th></th><th>As planned</th><th>With extra</th></tr></thead><tbody><tr><td>Paid off in</td><td>25 years</td><td>16 years 6 months</td></tr><tr><td>Interest</td><td>€105,189</td><td>€67,352</td></tr><tr><td>Total paid</td><td>€345,189</td><td>€307,352</td></tr></tbody></table></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">It depends where you buy</h2><p class="rise">The most a house can cost under the scheme, December 2026.</p></header>
+  <div class="main"><div data-chart="bars"><script type="application/json">{"before":"€","bars":[{"name":"Dublin City","value":500000},{"name":"Kildare","value":475000,"hot":true},{"name":"Cork County","value":450000},{"name":"Kerry","value":425000},{"name":"Clare","value":400000},{"name":"Carlow","value":375000}]}</script></div></div>
+</section>
+
+<section class="slide wide">
+  <header><h2 class="rise">Help to Buy has grown twice</h2></header>
+  <div class="main"><div data-chart="time"><script type="application/json">{"events":[{"at":2017,"when":"January 2017","what":"€20,000"},{"at":2020.56,"when":"July 2020","what":"€30,000"},{"at":2026.77,"when":"October 2026","what":"€35,000","hot":true}]}</script></div></div>
+</section>
+
+<section class="slide">
+  <header><h2 class="rise">What to do first</h2></header>
+  <div class="main"><ol><li class="rise">Work out the deposit. It has to be 10% of the price.</li><li class="rise">Ask a lender how much you could borrow.</li><li class="rise">Check the price limit for the area.</li><li class="rise">Look at paying extra once you have moved in.</li></ol></div>
+</section>
+
+<section class="slide say">
+  <svg class="drawing" viewBox="1400 160 180 120" style="width:520px;margin-bottom:72px" stroke-width=".9" aria-hidden="true"><path d="M1400 272H1580"/><path d="M1430 272V224H1552V272"/><path d="M1418 226L1442 188H1540L1564 226Z"/><path d="M1456 188V170H1472V188"/><path d="M1520 188V170H1536V188"/><path d="M1484 272V238H1502V272"/><path d="M1446 236H1466V252H1446Z"/><path d="M1518 236H1538V252H1518Z"/></svg>
+  <h2 class="rise">Save the deposit first. Everything else follows from it.</h2>
+</section>
+<!-- SLIDES END -->
+
+<div class="bar"><span id="name"></span>
+  <nav aria-label="Slides">
+    <button id="back" aria-label="Previous"><svg viewBox="0 0 22 22"><path d="M14 3L6 11l8 8"/></svg></button>
+    <span id="count" aria-live="polite"></span>
+    <button id="next" aria-label="Next"><svg viewBox="0 0 22 22"><path d="M8 3l8 8-8 8"/></svg></button>
+  </nav>
+</div>
+</main>
+
+<script>
+(() => {
+  if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  const SVG = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, ...kids) => {
+    const node = /^(svg|path|circle|text|g)$/.test(tag) ? document.createElementNS(SVG, tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    node.append(...kids);
+    return node;
+  };
+  const shades = ["var(--ink)", "color-mix(in srgb, var(--ink) 50%, var(--paper))", "color-mix(in srgb, var(--ink) 26%, var(--paper))", "color-mix(in srgb, var(--ink) 13%, var(--paper))"];
+  // One part may be purple: the one being talked about. The rest are shades of ink, in order.
+  const paint = (parts) => { let n = 0; return parts.map((p) => (p.hot ? "var(--hot)" : shades[Math.min(n++, 3)])); };
+  const number = (d) => (n) => (d.before || "") + n.toLocaleString(d.locale || "en-IE") + (d.after || "");
+  const key = (parts, say) => {
+    const colours = paint(parts);
+    return el("div", { class: "key" }, ...parts.map((p, i) =>
+      el("div", { class: "rise", style: `--c:${colours[i]};--i:${i + 4}` }, el("i"), p.name, el("b", {}, say(p.value)))));
+  };
+
+  const charts = {
+    // {parts: [{name, value, hot?}]}
+    split(d, say) {
+      const colours = paint(d.parts);
+      return [el("div", { class: "split grow" }, ...d.parts.map((p, i) => el("i", { style: `flex-grow:${p.value};--c:${colours[i]}` }))), key(d.parts, say)];
+    },
+    // {parts: [{name, value, hot?}]}, four at most
+    pie(d, say) {
+      const colours = paint(d.parts), total = d.parts.reduce((sum, p) => sum + p.value, 0);
+      let from = 0;
+      const svg = el("svg", { viewBox: "0 0 460 460" });
+      for (const [i, p] of d.parts.entries()) {
+        const share = (p.value / total) * 100;
+        svg.append(el("circle", { cx: 230, cy: 230, r: 115, pathLength: 100, class: "turn", "stroke-width": 230, transform: `rotate(${from * 3.6 - 90} 230 230)`, style: `--c:${colours[i]};--share:${share}` }));
+        from += share;
+      }
+      from = 0;
+      for (const p of d.parts) {
+        const a = from * 2 * Math.PI - Math.PI / 2;
+        svg.append(el("path", { d: `M230 230L${230 + 232 * Math.cos(a)} ${230 + 232 * Math.sin(a)}`, "stroke-width": 4, style: "stroke:var(--paper)" }));
+        from += p.value / total;
+      }
+      return [el("div", { class: "pie" }, svg, key(d.parts, say))];
+    },
+    // {bars: [{name, value, hot?}]}, always from zero
+    bars(d, say) {
+      const top = Math.max(...d.bars.map((b) => b.value));
+      return [el("div", { class: "bars" }, ...d.bars.flatMap((b, i) => [
+        el("span", { class: "rise", style: `--i:${i}` }, b.name),
+        el("span", {}, el("i", { class: "grow", style: `--i:${i};--c:${b.hot ? "var(--hot)" : "var(--ink)"};width:${(b.value / top) * 100}%` })),
+        el("b", { class: "rise", style: `--i:${i + 3}` }, say(b.value)),
+      ]))];
+    },
+    // {x: ["first label", "last label"], lines: [{name, points: [[x, y]], at: point to label, hot?, step?, below?}]}
+    line(d, say) {
+      const W = 1010, H = 500;
+      const all = d.lines.flatMap((l) => l.points), right = Math.max(...all.map((p) => p[0])), left = Math.min(...all.map((p) => p[0]));
+      const top = d.top || Math.max(...all.map((p) => p[1]));
+      const x = (v) => ((v - left) / (right - left)) * W, y = (v) => H - (v / top) * H;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H + 50}` });
+      for (const part of [1, .5]) {
+        svg.append(el("path", { d: `M0 ${y(top * part)}H${W}`, style: "stroke:var(--rule)" }), el("text", { x: W, y: y(top * part) - 12, "text-anchor": "end", style: "fill:var(--quiet)" }, say(top * part)));
+      }
+      svg.append(el("path", { d: `M0 ${H}H${W}` }), el("text", { x: 0, y: H + 40, style: "fill:var(--quiet)" }, d.x[0]), el("text", { x: W, y: H + 40, "text-anchor": "end", style: "fill:var(--quiet)" }, d.x[1]));
+      for (const l of d.lines) {
+        const g = el("g", l.step ? { "data-step": l.step } : {});
+        const at = l.points[l.at ?? Math.floor(l.points.length / 2)];
+        const colour = l.hot ? "var(--hot)" : "var(--ink)";
+        g.append(
+          el("path", { class: "draw", pathLength: 1, d: l.points.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(""), "stroke-width": 3, "stroke-linejoin": "round", style: `stroke:${colour}` }),
+          el("circle", { cx: x(at[0]), cy: y(at[1]), r: 7, style: `fill:${colour};stroke:var(--paper);stroke-width:3` }),
+          el("text", { x: x(at[0]) + (l.below ? -18 : 18), y: y(at[1]) + (l.below ? 34 : -16), "text-anchor": l.below ? "end" : "start" }, l.name));
+        svg.append(g);
+      }
+      return [svg];
+    },
+    // {events: [{at: number, when, what, hot?}]}, placed at their true distance apart
+    time(d) {
+      const W = 1456, from = d.from ?? d.events[0].at, to = d.to ?? d.events[d.events.length - 1].at;
+      const svg = el("svg", { viewBox: `0 0 ${W} 260` });
+      svg.append(el("path", { d: `M0 150H${W}`, class: "draw", pathLength: 1 }));
+      d.events.forEach((e, i) => {
+        const x = ((e.at - from) / (to - from)) * W, end = x > W * .85;
+        svg.append(el("g", { class: "rise", style: `--i:${i * 3 + 3}` },
+          el("circle", { cx: Math.min(W - 9, Math.max(9, x)), cy: 150, r: 9, style: `stroke:none;fill:${e.hot ? "var(--hot)" : "var(--ink)"}` }),
+          el("text", { x: end ? W : x, y: 104, "text-anchor": end ? "end" : "start", style: "font-size:64px;letter-spacing:-.03em" }, e.what),
+          el("text", { x: end ? W : x, y: 206, "text-anchor": end ? "end" : "start", style: "fill:var(--quiet)" }, e.when)));
+      });
+      return [svg];
+    },
+  };
+
+  for (const box of document.querySelectorAll("[data-chart]")) {
+    const d = JSON.parse(box.querySelector("script").textContent), say = number(d);
+    const rows = d.parts || d.bars;
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", rows ? rows.map((r) => `${r.name}: ${say(r.value)}`).join(", ") : d.events ? d.events.map((e) => `${e.when}: ${e.what}`).join(", ") : d.lines.map((l) => `${l.name}: from ${say(l.points[0][1])} to ${say(l.points[l.points.length - 1][1])}`).join(", "));
+    box.append(...charts[box.dataset.chart](d, say));
+  }
+  for (const path of document.querySelectorAll("svg.drawing path")) {
+    path.setAttribute("pathLength", 1);
+    path.classList.add("draw");
+    path.style.setProperty("--i", [...path.parentNode.children].indexOf(path));
+  }
+
+  const stage = document.querySelector(".stage"), slides = [...document.querySelectorAll(".slide")];
+  const steps = slides.map((s) => Math.max(0, ...[...s.querySelectorAll("[data-step]")].map((e) => +e.dataset.step)));
+  for (const s of slides) [...s.querySelectorAll(".rise")].forEach((e, i) => e.style.getPropertyValue("--i") || e.style.setProperty("--i", i));
+  let at = 0, step = 0;
+  const show = (to, toStep = 0) => {
+    at = Math.min(slides.length - 1, Math.max(0, to));
+    step = toStep;
+    slides.forEach((s, i) => { s.classList.toggle("on", i === at); s.inert = i !== at; });
+    for (const e of slides[at].querySelectorAll("[data-step]")) e.classList.toggle("shown", +e.dataset.step <= step);
+    document.getElementById("count").textContent = `${at + 1} of ${slides.length}`;
+    document.getElementById("back").disabled = !at && !step;
+    document.getElementById("next").disabled = at === slides.length - 1 && step === steps[at];
+    history.replaceState(null, "", `#${at + 1}`);
+  };
+  const next = () => (step < steps[at] ? show(at, step + 1) : at < slides.length - 1 && show(at + 1));
+  const back = () => (step ? show(at, step - 1) : at && show(at - 1, steps[at - 1]));
+  const fit = () => { const k = Math.min(innerWidth / 1600, innerHeight / 900); stage.style.transform = `scale(${k}) translate(-50%, -50%)`; };
+  addEventListener("resize", fit);
+  addEventListener("hashchange", () => show((parseInt(location.hash.slice(1)) || 1) - 1));
+  document.getElementById("next").onclick = next;
+  document.getElementById("back").onclick = back;
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const onButton = e.target.closest?.("button, a") && (e.key === " " || e.key === "Enter");
+    const act = { ArrowRight: next, PageDown: next, " ": next, ArrowLeft: back, PageUp: back, Home: () => show(0), End: () => show(slides.length - 1), f: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()) }[e.key];
+    if (act && !onButton) { e.preventDefault(); act(); }
+  });
+  let from = null;
+  addEventListener("touchstart", (e) => (from = e.touches[0].clientX), { passive: true });
+  addEventListener("touchend", (e) => { const by = e.changedTouches[0].clientX - from; if (Math.abs(by) > 50) by < 0 ? next() : back(); });
+  document.getElementById("name").textContent = document.title;
+  fit();
+  requestAnimationFrame(() => requestAnimationFrame(() => show((parseInt(location.hash.slice(1)) || 1) - 1)));
+})();
+</script>
+</body>
+</html>
